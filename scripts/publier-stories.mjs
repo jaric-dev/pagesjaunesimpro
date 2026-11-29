@@ -29,17 +29,41 @@ async function lireGraph(chemin, params) {
   }
   return json;
 }
+// Mentions Instagram (2026-11-29) : extrait le nom de compte de la colonne
+// "instagram" du Sheet (lien complet, "@compte" ou "compte" seul). Renvoie ""
+// si rien d'utilisable (lien vers une publication, page web, etc.).
+function nomCompteInstagram(valeur) {
+  const v = String(valeur || "").trim();
+  if (!v) return "";
+  const lien = v.match(/instagram\.com\/([A-Za-z0-9._]{1,30})/i);
+  const nom = lien ? lien[1] : v.replace(/^@/, "");
+  if (!/^[A-Za-z0-9._]{1,30}$/.test(nom)) return "";
+  if (["p", "reel", "reels", "stories", "explore", "tv"].includes(nom.toLowerCase())) return "";
+  return nom;
+}
 
+async function creerConteneurStory(urlImage, compteMentionne) {
+  const params = { image_url: urlImage, media_type: "STORIES", access_token: PAGE_TOKEN };
+  if (compteMentionne) params.user_tags = JSON.stringify([{ username: compteMentionne }]);
+  return appelGraph(`${IG_USER_ID}/media`, new URLSearchParams(params));
+}
 // Instagram va chercher l'image à une adresse publique, et exige du JPEG :
 // on réutilise la copie que Facebook vient d'héberger (servie en JPEG).
-async function publierStoryInstagram(photoId) {
+async function publierStoryInstagram(photoId, compteMentionne) {
   const infos = await lireGraph(photoId, { fields: "images" });
   const urlImage = infos.images && infos.images[0] && infos.images[0].source;
   if (!urlImage) throw new Error("adresse de l'image Facebook introuvable");
 
-  const conteneur = await appelGraph(`${IG_USER_ID}/media`, new URLSearchParams({
-    image_url: urlImage, media_type: "STORIES", access_token: PAGE_TOKEN
-  }));
+  // Si la mention est refusée (compte inexistant, privé, mal écrit), on
+  // publie quand même la story, sans mention, plutôt que de tout perdre.
+  let conteneur;
+  try {
+    conteneur = await creerConteneurStory(urlImage, compteMentionne);
+  } catch (err) {
+    if (!compteMentionne) throw err;
+    console.warn(`⚠️ Mention @${compteMentionne} refusée, story publiée sans mention : ${err.message}`);
+    conteneur = await creerConteneurStory(urlImage, "");
+  }
 
   // Attendre qu'Instagram ait fini de récupérer l'image (max ~30 s)
   for (let essai = 0; essai < 10; essai++) {
@@ -72,7 +96,7 @@ async function appelGraph(chemin, corps) {
   return json;
 }
 
-async function publierStory(pngBuffer, nomFichier) {
+async function publierStory(pngBuffer, nomFichier, compteMentionne) {
   // Étape 1 : téléverser la photo sans la publier sur le fil de la Page
   const formulaire = new FormData();
   formulaire.append("source", new Blob([pngBuffer], { type: "image/png" }), nomFichier);
@@ -87,7 +111,7 @@ async function publierStory(pngBuffer, nomFichier) {
   // Étape 3 (2026-11-28) : la même image en story Instagram
   if (IG_USER_ID) {
     try {
-      const ig = await publierStoryInstagram(photo.id);
+      const ig = await publierStoryInstagram(photo.id, compteMentionne);
       resultat.instagram_id = ig.id;
     } catch (err) {
       throw new Error(`Facebook OK, mais Instagram en échec : ${err.message}`);
@@ -111,9 +135,10 @@ try {
     { timeout: 90000 }
   );
 
-  const titres = await page.evaluate(() =>
-    window.storyAuto.evenementsDuJour().map(ev => ev.titre)
+  const elements = await page.evaluate(() =>
+    window.storyAuto.evenementsDuJour().map(ev => ({ titre: ev.titre, instagram: ev.instagram }))
   );
+  const titres = elements.map(e => e.titre);
   console.log(`${titres.length} spectacle(s) aujourd'hui :`, titres);
 
   if (MODE_TEST) await mkdir("stories-generees", { recursive: true });
@@ -135,8 +160,9 @@ try {
         await writeFile(`stories-generees/${nomFichier}`, png);
         console.log(`✅ [TEST] Image générée : ${nomFichier}`);
       } else {
-        const resultat = await publierStory(png, nomFichier);
-         console.log(`✅ Story publiée : ${titres[i]} (Facebook ${resultat.post_id || "?"}${resultat.instagram_id ? ` + Instagram ${resultat.instagram_id}` : ""})`);
+        const compte = nomCompteInstagram(elements[i].instagram);
+        const resultat = await publierStory(png, nomFichier, compte);
+        console.log(`✅ Story publiée : ${titres[i]} (Facebook ${resultat.post_id || "?"}${resultat.instagram_id ? ` + Instagram ${resultat.instagram_id}` : ""}${compte ? ` — mention @${compte}` : ""})`);
       }
     } catch (err) {
       echecs++;
