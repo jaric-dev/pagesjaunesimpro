@@ -31,6 +31,7 @@ jobs:
           TZ: America/Toronto
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
           # Exécution automatique (cron) : publication réelle.
           # Exécution manuelle : selon la case "Mode test".
           MODE_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.mode_test }}
