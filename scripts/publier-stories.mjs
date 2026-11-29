@@ -20,7 +20,43 @@ const URL_SITE = "https://boussole.projetsoh.ca/";
 const GRAPH = "https://graph.facebook.com/v25.0";
 const PAGE_ID = process.env.FB_PAGE_ID;
 const PAGE_TOKEN = process.env.FB_PAGE_TOKEN;
+async function lireGraph(chemin, params) {
+  const qs = new URLSearchParams({ ...params, access_token: PAGE_TOKEN });
+  const reponse = await fetch(`${GRAPH}/${chemin}?${qs}`);
+  const json = await reponse.json();
+  if (!reponse.ok || json.error) {
+    throw new Error(`Erreur Meta (${chemin}) : ${JSON.stringify(json.error || json)}`);
+  }
+  return json;
+}
+
+// Instagram va chercher l'image à une adresse publique, et exige du JPEG :
+// on réutilise la copie que Facebook vient d'héberger (servie en JPEG).
+async function publierStoryInstagram(photoId) {
+  const infos = await lireGraph(photoId, { fields: "images" });
+  const urlImage = infos.images && infos.images[0] && infos.images[0].source;
+  if (!urlImage) throw new Error("adresse de l'image Facebook introuvable");
+
+  const conteneur = await appelGraph(`${IG_USER_ID}/media`, new URLSearchParams({
+    image_url: urlImage, media_type: "STORIES", access_token: PAGE_TOKEN
+  }));
+
+  // Attendre qu'Instagram ait fini de récupérer l'image (max ~30 s)
+  for (let essai = 0; essai < 10; essai++) {
+    const etat = await lireGraph(conteneur.id, { fields: "status_code" });
+    if (etat.status_code === "FINISHED") break;
+    if (etat.status_code === "ERROR") throw new Error("Instagram n'a pas pu traiter l'image");
+    await new Promise(r => setTimeout(r, 3000));
+  }
+
+  return appelGraph(`${IG_USER_ID}/media_publish`, new URLSearchParams({
+    creation_id: conteneur.id, access_token: PAGE_TOKEN
+  }));
+}
 const MODE_TEST = process.env.MODE_TEST === "true";
+// Instagram (2026-11-28) : optionnel — si le secret IG_USER_ID est absent,
+// le robot publie seulement sur Facebook, comme avant.
+const IG_USER_ID = process.env.IG_USER_ID;
 
 if (!MODE_TEST && (!PAGE_ID || !PAGE_TOKEN)) {
   console.error("FB_PAGE_ID ou FB_PAGE_TOKEN manquant dans les Secrets du dépôt.");
@@ -46,7 +82,18 @@ async function publierStory(pngBuffer, nomFichier) {
 
   // Étape 2 : publier cette photo comme story
   const story = new URLSearchParams({ photo_id: photo.id, access_token: PAGE_TOKEN });
-  return appelGraph(`${PAGE_ID}/photo_stories`, story);
+  const resultat = await appelGraph(`${PAGE_ID}/photo_stories`, story);
+
+  // Étape 3 (2026-11-28) : la même image en story Instagram
+  if (IG_USER_ID) {
+    try {
+      const ig = await publierStoryInstagram(photo.id);
+      resultat.instagram_id = ig.id;
+    } catch (err) {
+      throw new Error(`Facebook OK, mais Instagram en échec : ${err.message}`);
+    }
+  }
+  return resultat;
 }
 
 const navigateur = await puppeteer.launch({ args: ["--no-sandbox"] });
@@ -89,7 +136,7 @@ try {
         console.log(`✅ [TEST] Image générée : ${nomFichier}`);
       } else {
         const resultat = await publierStory(png, nomFichier);
-        console.log(`✅ Story publiée : ${titres[i]} (post ${resultat.post_id || "?"})`);
+         console.log(`✅ Story publiée : ${titres[i]} (Facebook ${resultat.post_id || "?"}${resultat.instagram_id ? ` + Instagram ${resultat.instagram_id}` : ""})`);
       }
     } catch (err) {
       echecs++;
