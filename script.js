@@ -126,15 +126,113 @@ document.addEventListener("DOMContentLoaded", () => {
   if (document.body.dataset.page === "partage") return;
 
   // ------------------------------
-  // Bouton "+ Ajouter un événement" — formulaire vierge, avec seulement
-  // "Nouveau spectacle à ajouter" pré-sélectionné
+  // Bouton "+ Ajouter un événement" — vérification de doublon avant le
+  // formulaire : la personne écrit le nom de son événement, on lui montre
+  // les fiches déjà affichées qui y ressemblent, avec leur lien
+  // "Mettre à jour" prérempli. Le href reste en place comme repli (si le
+  // JS ou les données ne sont pas chargés, le bouton ouvre le formulaire).
   // ------------------------------
+  const ADD_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfmMSS9osdJOvm4btrBbKjPtSMPwjlddoEYU5LSlnxMkKjw3g/viewform";
   const addEventBtn = document.getElementById("add-event-btn");
+  const doublonModal = document.getElementById("doublon-modal");
+  const doublonNom = document.getElementById("doublon-nom");
+  const doublonResultats = document.getElementById("doublon-resultats");
+  const doublonContinuer = document.getElementById("doublon-continuer");
+
   if (addEventBtn) {
-    // Nouveau formulaire de soumission (Spectacle / Audition / Festival) —
-    // laissé vierge : la personne choisit elle-même son type de contenu
-    // en Section 1, plutôt qu'un choix pré-sélectionné pour elle.
-    addEventBtn.href = "https://docs.google.com/forms/d/e/1FAIpQLSfmMSS9osdJOvm4btrBbKjPtSMPwjlddoEYU5LSlnxMkKjw3g/viewform";
+    addEventBtn.href = ADD_FORM_URL;
+    addEventBtn.addEventListener("click", (e) => {
+      if (!doublonModal || !window.eventsData) return; // repli : lien direct
+      e.preventDefault();
+      doublonNom.value = "";
+      doublonResultats.innerHTML = "";
+      doublonModal.classList.add("open");
+      doublonNom.focus();
+    });
+  }
+  if (doublonContinuer) {
+    doublonContinuer.href = ADD_FORM_URL;
+    doublonContinuer.addEventListener("click", fermerDoublonModal);
+  }
+
+  function fermerDoublonModal() {
+    if (doublonModal) doublonModal.classList.remove("open");
+  }
+
+  if (doublonModal) {
+    doublonModal.addEventListener("click", (e) => {
+      if (e.target === doublonModal || e.target.matches(".doublon-close")) fermerDoublonModal();
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") fermerDoublonModal();
+  });
+
+  // Minuscules, sans accents ni ponctuation : "Ligue d'Impro" = "ligue d impro"
+  function normaliserNom(str) {
+    return (str || "")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+
+  function chercherDoublons(saisie) {
+    const terme = normaliserNom(saisie);
+    if (terme.length < 3) return [];
+    const ressemble = nom => {
+      const n = normaliserNom(nom);
+      return n && (n.includes(terme) || terme.includes(n));
+    };
+    const resultats = [];
+    const idsVus = new Set();
+    (window.eventsData || []).forEach(ev => {
+      if (!ressemble(ev.titre)) return;
+      const cle = ev.id || favKey(ev);
+      if (idsVus.has(cle)) return;
+      idsVus.add(cle);
+      const details = [ev.ville, JOURS_LABELS[ev.jour], ev.types.join(", ")].filter(Boolean).join(" · ");
+      const lien = estAudition(ev) ? buildAuditionUpdateLink(ev) : buildUpdateLink(ev);
+      resultats.push({ nom: ev.titre, details, lien });
+    });
+    (window.festivalsData || []).forEach(f => {
+      if (!ressemble(f.nom)) return;
+      const cle = f.id || `festival::${f.nom}`;
+      if (idsVus.has(cle)) return;
+      idsVus.add(cle);
+      resultats.push({
+        nom: f.nom,
+        details: [f.ville, f.type, f.dateDebutStr].filter(Boolean).join(" · "),
+        lien: buildFestivalUpdateLink(f)
+      });
+    });
+    return resultats.slice(0, 5);
+  }
+
+  if (doublonNom) {
+    doublonNom.addEventListener("input", () => {
+      const resultats = chercherDoublons(doublonNom.value);
+      doublonResultats.innerHTML = "";
+      if (!resultats.length) return;
+      const intro = document.createElement("p");
+      intro.className = "doublon-intro";
+      intro.textContent = "⚠️ Cet événement semble déjà affiché. Pour le modifier, utilise plutôt « Mettre à jour » :";
+      doublonResultats.appendChild(intro);
+      resultats.forEach(r => {
+        const item = document.createElement("div");
+        item.className = "doublon-item";
+        const nom = document.createElement("strong");
+        nom.textContent = r.nom;
+        const details = document.createElement("span");
+        details.textContent = r.details;
+        const lien = document.createElement("a");
+        lien.href = r.lien;
+        lien.target = "_blank";
+        lien.rel = "noopener";
+        lien.textContent = "Mettre à jour cette fiche →";
+        lien.addEventListener("click", fermerDoublonModal);
+        item.append(nom, details, lien);
+        doublonResultats.appendChild(item);
+      });
+    });
   }
 
   // ------------------------------
