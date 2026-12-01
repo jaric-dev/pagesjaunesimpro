@@ -156,7 +156,16 @@
       </div>
     </div>
   </div>
-  
+    <div id="doublon-modal" class="doublon-modal">
+    <div class="doublon-modal-content">
+      <span class="doublon-close" aria-label="Fermer">&times;</span>
+      <h2>Ton événement est-il déjà sur la Boussole?</h2>
+      <p>Écris son nom pour vérifier avant de remplir le formulaire.</p>
+      <input type="text" id="doublon-nom" placeholder="Nom de l'événement" autocomplete="off">
+      <div id="doublon-resultats"></div>
+      <a id="doublon-continuer" class="add-event-btn" href="#" target="_blank" rel="noopener">Non, c'est un nouvel événement →</a>
+    </div>
+  </div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="script.js"></script>
   <script>
