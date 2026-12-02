@@ -2,6 +2,70 @@
 // Fonctions partagées entre index.html et partage.html — définies hors
 // du DOMContentLoaded pour être utilisables par les deux pages.
 // ------------------------------
+// Chargement des onglets du Google Sheet (partagé entre index.html et partage.html)
+// Lit l'export CSV direct de Google. Remplace OpenSheet (opensheet.elk.sh),
+// abandonné le 2026-12-01 parce qu'il renvoyait des données étrangères au Sheet.
+// ------------------------------
+const BOUSSOLE_SHEET_ID = "1cV5sqtp73WazgB6og_d4aOG4y9HYo3EGePMrBuXAbRs";
+// gid = identifiant de chaque onglet (visible dans l'URL du Sheet : ...#gid=XXXX).
+// Si un onglet est supprimé puis recréé, son gid change : le mettre à jour ici.
+const GIDS_ONGLETS = {
+  Impro_Lundi: "147271",
+  Impro_Mardi: "631627339",
+  Impro_Mercredi: "1174578111",
+  Impro_Jeudi: "1263986566",
+  Impro_Vendredi: "517287569",
+  Impro_Samedi: "558760337",
+  Impro_Dimanche: "2110019495",
+  Impro_Ponctuel: "1113114614",
+  Festivals_Tournois: "111465245"
+};
+
+// Découpe un texte CSV en lignes/cellules (gère guillemets, virgules et
+// retours de ligne à l'intérieur des cellules, ex. les descriptions)
+function parserCSV(texte) {
+  const lignes = [];
+  let ligne = [], cellule = "", entreGuillemets = false;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte[i];
+    if (entreGuillemets) {
+      if (c === '"') {
+        if (texte[i + 1] === '"') { cellule += '"'; i++; }
+        else entreGuillemets = false;
+      } else cellule += c;
+    } else if (c === '"') entreGuillemets = true;
+    else if (c === ",") { ligne.push(cellule); cellule = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && texte[i + 1] === "\n") i++;
+      ligne.push(cellule); lignes.push(ligne);
+      ligne = []; cellule = "";
+    } else cellule += c;
+  }
+  if (cellule !== "" || ligne.length) { ligne.push(cellule); lignes.push(ligne); }
+  return lignes;
+}
+
+// Renvoie le même format que l'ancien OpenSheet : un tableau d'objets
+// {en-tête: valeur affichée}
+function chargerOnglet(onglet) {
+  const url = `https://docs.google.com/spreadsheets/d/${BOUSSOLE_SHEET_ID}/export?format=csv&gid=${GIDS_ONGLETS[onglet]}`;
+  return fetch(url)
+    .then(r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    })
+    .then(texte => {
+      const [entetes, ...lignes] = parserCSV(texte);
+      return lignes
+        .filter(l => l.some(v => v.trim() !== ""))
+        .map(l => {
+          const obj = {};
+          entetes.forEach((cle, i) => { if (cle) obj[cle] = l[i] ?? ""; });
+          return obj;
+        });
+    });
+}
+
 function parseDate(str) {
   if (!str) return null;
   // Tolère "-" ou "/" comme séparateur (ex: 21-07-2026 ou 21/07/2026)
@@ -338,8 +402,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   let erreursChargement = 0;
   const requetes = Object.entries(ONGLETS).map(([jour, onglet]) =>
-    fetch(`https://opensheet.elk.sh/${SHEET_ID}/${onglet}`)
-      .then(r => r.json())
+    chargerOnglet(onglet)
       .then(rows => rows.map(ev => normalizeEvent(ev, jour)))
          .catch(err => {
         console.error(`Erreur de chargement de l'onglet ${onglet}:`, err);
@@ -348,8 +411,7 @@ document.addEventListener("DOMContentLoaded", () => {
       })
   );
 
-  const requeteFestivals = fetch(`https://opensheet.elk.sh/${SHEET_ID}/Festivals_Tournois`)
-    .then(r => r.json())
+  const requeteFestivals = chargerOnglet("Festivals_Tournois")
     .then(rows => rows.map(normalizeFestival))
     .catch(err => {
       console.error("Erreur de chargement de l'onglet Festivals_Tournois:", err);
