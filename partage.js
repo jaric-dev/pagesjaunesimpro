@@ -32,8 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const requetes = Object.entries(ONGLETS).map(([jour, onglet]) =>
-    fetch(`https://opensheet.elk.sh/${SHEET_ID}/${onglet}`)
-      .then(r => r.json())
+     chargerOnglet(onglet)
       .then(rows => rows.map(ev => normalizeEvent(ev, jour)))
       .catch(err => {
         console.error(`Erreur de chargement de l'onglet ${onglet}:`, err);
