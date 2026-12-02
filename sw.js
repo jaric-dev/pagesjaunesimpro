@@ -34,7 +34,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
-  // Les données en direct (Google Sheets via OpenSheet, formulaires
+   // Les données en direct (export CSV de Google Sheets, formulaires
   // Google, polices) ne passent jamais par le cache — toujours le
   // réseau, sinon un utilisateur verrait des spectacles périmés.
   if (url.origin !== self.location.origin) {
