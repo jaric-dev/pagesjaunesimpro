@@ -1260,7 +1260,7 @@ const FAVORIS_KEY = "boussoleFavoris";
       // Un festival "chevauche" la plage si sa fin n'est pas avant le
       // début de la plage, et son début n'est pas après la fin de la plage
       events = events.filter(f => {
-        if (!f.dateDebutObj) return false;
+        if (!f.dateDebutObj) return true; // dates retirées : festival « À venir », toujours affiché
         const finFestival = f.dateFinObj || f.dateDebutObj;
         if (fin && f.dateDebutObj > fin) return false;
         if (debut && finFestival < debut) return false;
@@ -1269,6 +1269,7 @@ const FAVORIS_KEY = "boussoleFavoris";
     }
 
     events = [...events].sort((a, b) => {
+      if (!a.dateDebutObj && !b.dateDebutObj) return 0;
       if (!a.dateDebutObj) return 1;
       if (!b.dateDebutObj) return -1;
       return a.dateDebutObj - b.dateDebutObj;
@@ -1290,7 +1291,7 @@ const FAVORIS_KEY = "boussoleFavoris";
 
     const plageDates = f.dateFinStr && f.dateFinStr !== f.dateDebutStr
       ? `${f.dateDebutStr} au ${f.dateFinStr}`
-      : f.dateDebutStr;
+      : (f.dateDebutStr || "À venir");
 
     const deadlineHtml = f.dateLimiteStr
       ? `<div class="festival-deadline">📌 Date limite d'inscription : <strong>${f.dateLimiteStr}</strong></div>`
