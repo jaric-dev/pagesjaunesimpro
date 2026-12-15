@@ -150,7 +150,10 @@ function normalizeEvent(ev, ongletJour) {
     // Soirée-bénéfice (2026-11-08) : si rempli, la fiche affiche
     // "💝 Au profit de <organisme>" (même mécanique que "festival").
     auProfitDe: (ev.au_profit_de || "").trim(),
-    auProfitDeLien: (ev.au_profit_de_lien || "").trim()
+       auProfitDeLien: (ev.au_profit_de_lien || "").trim(),
+    // Calendrier de saison (2026-12-15) : chemin de l'image dans le dépôt
+    // (ex. calendriers/calendrier-limbo-4963ff26-20261215-114500.jpg).
+    calendrier: (ev.calendrier || "").trim()
   };
 }
 
@@ -334,7 +337,155 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") fermerLightbox();
   });
+  
+  // ------------------------------
+  // Calendrier de saison (2026-12-15) — l'organisateur·rice téléverse
+  // l'image de l'horaire depuis la fiche. Le site réduit l'image, la
+  // convertit en JPEG et l'envoie à l'application web Apps Script, qui
+  // l'enregistre sur GitHub et écrit le chemin dans la colonne
+  // "calendrier". Voir claude/plan-calendrier.md.
+  // ------------------------------
+  const CALENDRIER_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxsIvErzgB2dUE-bsIm3cggWS88No9Av-NktXc9Y2B3sqCLRHVt6ex_Yuc-t8M-mlc8nQ/exec";
+  const CALENDRIER_COTE_MAX = 2400; // px — garde le texte lisible (phase 2 : lecture des dates)
+  const calendrierModal = document.getElementById("calendrier-modal");
+  const calendrierNomFiche = document.getElementById("calendrier-nom-fiche");
+  const calendrierFichier = document.getElementById("calendrier-fichier");
+  const calendrierApercu = document.getElementById("calendrier-apercu");
+  const calendrierMessage = document.getElementById("calendrier-message");
+  const calendrierEnvoyer = document.getElementById("calendrier-envoyer");
+  let calendrierFiche = null;       // fiche (ev) visée
+  let calendrierImage = null;       // image prête à envoyer (data URL JPEG)
+  let calendrierEnvoiEnCours = false;
 
+  function afficherMessageCalendrier(texte, type) {
+    if (!calendrierMessage) return;
+    calendrierMessage.textContent = texte || "";
+    calendrierMessage.className = "calendrier-message" + (type ? ` calendrier-message--${type}` : "");
+    calendrierMessage.hidden = !texte;
+  }
+
+  function ouvrirCalendrierModal(ev) {
+    if (!calendrierModal) return;
+    calendrierFiche = ev;
+    calendrierImage = null;
+    calendrierNomFiche.textContent = ev.titre;
+    calendrierFichier.value = "";
+    calendrierFichier.hidden = false;
+    calendrierFichier.disabled = false;
+    calendrierApercu.hidden = true;
+    calendrierApercu.removeAttribute("src");
+    calendrierEnvoyer.hidden = false;
+    calendrierEnvoyer.disabled = true;
+    afficherMessageCalendrier("");
+    calendrierModal.classList.add("open");
+  }
+
+  function fermerCalendrierModal() {
+    if (calendrierEnvoiEnCours) return; // on ne ferme pas pendant l'envoi
+    if (calendrierModal) calendrierModal.classList.remove("open");
+  }
+
+  if (calendrierModal) {
+    calendrierModal.addEventListener("click", (e) => {
+      if (e.target === calendrierModal || e.target.matches(".calendrier-close")) fermerCalendrierModal();
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") fermerCalendrierModal();
+  });
+
+  // Réduit l'image (côté le plus long ≤ CALENDRIER_COTE_MAX) et la convertit
+  // en JPEG. Fond blanc : une zone transparente d'un PNG deviendrait noire.
+  function preparerImageCalendrier(fichier) {
+    return new Promise((resolve, reject) => {
+      const urlTemporaire = URL.createObjectURL(fichier);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(urlTemporaire);
+        const ratio = Math.min(1, CALENDRIER_COTE_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.naturalWidth * ratio);
+        canvas.height = Math.round(img.naturalHeight * ratio);
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        let dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        // Filet de sécurité : image encore très lourde → qualité réduite.
+        if (dataUrl.length > 6000000) dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+        resolve(dataUrl);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(urlTemporaire);
+        reject(new Error("Image illisible"));
+      };
+      img.src = urlTemporaire;
+    });
+  }
+
+  if (calendrierFichier) {
+    calendrierFichier.addEventListener("change", () => {
+      const fichier = calendrierFichier.files[0];
+      calendrierImage = null;
+      calendrierEnvoyer.disabled = true;
+      calendrierApercu.hidden = true;
+      afficherMessageCalendrier("");
+      if (!fichier) return;
+      if (!fichier.type.startsWith("image/")) {
+        afficherMessageCalendrier("Ce fichier n'est pas une image.", "erreur");
+        return;
+      }
+      afficherMessageCalendrier("Préparation de l'image…");
+      preparerImageCalendrier(fichier)
+        .then(dataUrl => {
+          calendrierImage = dataUrl;
+          calendrierApercu.src = dataUrl;
+          calendrierApercu.hidden = false;
+          calendrierEnvoyer.disabled = false;
+          afficherMessageCalendrier("");
+        })
+        .catch(() => {
+          afficherMessageCalendrier("Cette image n'a pas pu être lue. Essaie une capture d'écran (JPEG ou PNG).", "erreur");
+        });
+    });
+  }
+
+  if (calendrierEnvoyer) {
+    calendrierEnvoyer.addEventListener("click", () => {
+      if (!calendrierImage || !calendrierFiche) return;
+      calendrierEnvoiEnCours = true;
+      calendrierEnvoyer.disabled = true;
+      calendrierFichier.disabled = true;
+      afficherMessageCalendrier("Envoi en cours… (quelques secondes)");
+      // "text/plain" : évite la vérification préalable (CORS) que
+      // l'application web Apps Script ne sait pas traiter.
+      fetch(CALENDRIER_WEBAPP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ id: calendrierFiche.id, imageBase64: calendrierImage.split(",")[1] })
+      })
+        .then(r => r.json())
+        .then(reponse => {
+          if (reponse.ok) {
+            afficherMessageCalendrier("✅ Calendrier enregistré! Il apparaîtra sur la fiche d'ici quelques minutes.", "succes");
+            calendrierEnvoyer.hidden = true;
+            calendrierFichier.hidden = true;
+          } else {
+            afficherMessageCalendrier(reponse.message || "L'envoi a échoué. Réessaie.", "erreur");
+            calendrierEnvoyer.disabled = false;
+          }
+        })
+        .catch(err => {
+          console.error("Erreur d'envoi du calendrier:", err);
+          afficherMessageCalendrier("L'envoi a échoué. Vérifie ta connexion et réessaie.", "erreur");
+          calendrierEnvoyer.disabled = false;
+        })
+        .finally(() => {
+          calendrierEnvoiEnCours = false;
+          calendrierFichier.disabled = false;
+        });
+    });
+  }
   // ------------------------------
   // Sélection du jour + plage de dates — les deux se combinent, ne
   // s'excluent plus. "tous" affiche tous les jours de la semaine.
@@ -1332,7 +1483,7 @@ const FAVORIS_KEY = "boussoleFavoris";
         <ul class="meta-list">
           <li><span class="icon">📅</span> ${plageDates}</li>
         </ul>
-        ${deadlineHtml}
+             ${deadlineHtml}
                ${liensSociauxHtml}
         ${majLienHtml}
         ${storyBtnHtml}
@@ -1433,7 +1584,15 @@ function displayEvents(events, festivalsSupplementaires = []) {
       const beneficeHtml = ev.auProfitDe
         ? `<div class="benefice-badge">💝 Au profit de <strong>${nomBeneficiaireHtml}</strong></div>`
         : "";
-
+      // Calendrier de saison (2026-12-15) — pas pour les auditions (plus tard,
+      // avec les festivals). Le bouton exige un id pour retrouver la fiche.
+      const calendrierPossible = !estAudition(ev);
+      const calendrierLienHtml = (calendrierPossible && ev.calendrier)
+        ? `<div class="calendrier-lien-wrapper"><a class="calendrier-lien" href="${ev.calendrier}" target="_blank" rel="noopener">📅 Voir le calendrier de la saison</a></div>`
+        : "";
+      const calendrierBtnHtml = (calendrierPossible && ev.id)
+        ? `<button class="calendrier-ajout-btn" type="button">📅 ${ev.calendrier ? "Remplacer" : "Ajouter"} le calendrier</button>`
+        : "";
       const favoriActif = estFavori(ev);
       const favoriBtnHtml = `<button class="favori-btn${favoriActif ? " favori-btn--actif" : ""}" type="button" aria-label="${favoriActif ? "Retirer des favoris" : "Ajouter aux favoris"}">${favoriActif ? "♥" : "♡"}</button>`;
 
@@ -1455,12 +1614,14 @@ function displayEvents(events, festivalsSupplementaires = []) {
             <li><span class="icon">📅</span> ${JOURS_LABELS[ev.jour] ? JOURS_LABELS[ev.jour] + " · " : ""}${ev.date || "À venir"}</li>
             ${ev.heure ? `<li><span class="icon">🕒</span> ${ev.heure}</li>` : ""}
             <li><span class="icon">📍</span> ${lieuHtml}</li>
-          </ul>
+        </ul>
+          ${calendrierLienHtml}
           ${deadlineHtml}
           ${billetTexte}
           ${liensSociauxHtml}
           ${majLienHtml}
           ${storyBtnHtml}
+          ${calendrierBtnHtml}
         </div>
       `;
       const favoriBtn = card.querySelector(".favori-btn");
@@ -1473,6 +1634,17 @@ function displayEvents(events, festivalsSupplementaires = []) {
       const storyBtn = card.querySelector(".story-link-btn");
       if (storyBtn) {
         storyBtn.addEventListener("click", () => genererStory(ev, false, storyBtn));
+      }
+      const calendrierBtn = card.querySelector(".calendrier-ajout-btn");
+      if (calendrierBtn) {
+        calendrierBtn.addEventListener("click", () => ouvrirCalendrierModal(ev));
+      }
+      const calendrierLien = card.querySelector(".calendrier-lien");
+      if (calendrierLien) {
+        calendrierLien.addEventListener("click", (e) => {
+          e.preventDefault();
+          ouvrirLightbox(calendrierLien.href, `Calendrier — ${ev.titre}`);
+        });
       }
       container.appendChild(card);
     });
