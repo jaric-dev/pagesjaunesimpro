@@ -1146,3 +1146,30 @@ header {
 .doublon-item a { font-size: 0.85rem; color: #ffcc00; text-decoration: underline; text-decoration-color: #ffcc0066; }
 .doublon-item a:hover { text-decoration-color: #ffcc00; }
 #doublon-continuer { margin-top: 1rem; }
+
+/* ------------------------------
+   CALENDRIER DE SAISON (2026-12-15) — lien sur la fiche + fenêtre de
+   téléversement (réutilise le cadre de la fenêtre "doublon")
+------------------------------ */
+
+.calendrier-lien-wrapper { margin: -0.2rem 0 0.4rem; }
+.calendrier-lien { font-size: 0.85rem; font-weight: 600; color: #ffcc00; text-decoration: underline; text-decoration-color: #ffcc0066; text-underline-offset: 2px; }
+.calendrier-lien:hover { text-decoration-color: #ffcc00; }
+
+.calendrier-ajout-btn { display: block; margin-top: 0.5rem; background: none; border: none; padding: 0; font-family: inherit; font-size: 0.75rem; color: #6a6a72; text-decoration: underline; text-decoration-color: #3a3a40; cursor: pointer; transition: 0.2s; }
+.calendrier-ajout-btn:hover { color: #ffcc00; text-decoration-color: #ffcc00; }
+
+#calendrier-nom-fiche { color: #f5f5f5; font-weight: 600; }
+#calendrier-fichier { display: block; width: 100%; margin: 0.5rem 0 1rem; color: #a8a8b0; font-family: 'Inter', sans-serif; font-size: 0.85rem; }
+#calendrier-fichier::file-selector-button { background: transparent; color: #ffcc00; border: 1px solid #ffcc0066; border-radius: 8px; padding: 0.5rem 0.9rem; margin-right: 0.8rem; font-family: inherit; font-weight: 600; cursor: pointer; }
+#calendrier-fichier::file-selector-button:hover { background-color: #ffcc001a; border-color: #ffcc00; }
+#calendrier-apercu { display: block; max-width: 100%; max-height: 50vh; margin: 0 auto 1rem; border-radius: 8px; border: 1px solid #232327; }
+#calendrier-fichier[hidden], #calendrier-apercu[hidden], .calendrier-envoyer[hidden] { display: none; }
+
+.doublon-modal-content .calendrier-message { color: #a8a8b0; }
+.doublon-modal-content .calendrier-message--erreur { color: #ff6b6b; }
+.doublon-modal-content .calendrier-message--succes { color: #4caf50; font-weight: 600; }
+
+.calendrier-envoyer { display: block; width: 100%; margin-top: 0.5rem; background-color: transparent; color: #ffcc00; border: 1px solid #ffcc0066; font-family: inherit; font-weight: 600; font-size: 0.9rem; padding: 0.65rem 1rem; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+.calendrier-envoyer:hover:not(:disabled) { background-color: #ffcc001a; border-color: #ffcc00; }
+.calendrier-envoyer:disabled { opacity: 0.45; cursor: not-allowed; }
