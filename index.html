@@ -166,6 +166,18 @@
       <a id="doublon-continuer" class="add-event-btn" href="#" target="_blank" rel="noopener">Non, c'est un nouvel événement →</a>
     </div>
   </div>
+    <div id="calendrier-modal" class="doublon-modal">
+    <div class="doublon-modal-content">
+      <span class="doublon-close calendrier-close" aria-label="Fermer">&times;</span>
+      <h2>Calendrier de la saison</h2>
+      <p id="calendrier-nom-fiche"></p>
+      <p>Choisis l'image de l'horaire de ta saison (affiche, capture d'écran…). Elle sera accessible sur la fiche par un lien « 📅 Voir le calendrier de la saison ».</p>
+      <input type="file" id="calendrier-fichier" accept="image/*">
+      <img id="calendrier-apercu" alt="Aperçu du calendrier" hidden>
+      <p id="calendrier-message" class="calendrier-message" hidden></p>
+      <button id="calendrier-envoyer" class="calendrier-envoyer" type="button" disabled>Envoyer le calendrier</button>
+    </div>
+  </div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="script.js"></script>
   <script>
