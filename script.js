@@ -1590,7 +1590,9 @@ function displayEvents(events, festivalsSupplementaires = []) {
       const calendrierLienHtml = (calendrierPossible && ev.calendrier)
         ? `<div class="calendrier-lien-wrapper"><a class="calendrier-lien" href="${ev.calendrier}" target="_blank" rel="noopener">📅 Voir le calendrier de la saison</a></div>`
         : "";
-      const calendrierBtnHtml = (calendrierPossible && ev.id)
+      // Pas pour un spectacle unique (une seule date) : pas de saison à montrer.
+      const estUnique = ev.frequence.toLowerCase() === "unique";
+      const calendrierBtnHtml = (calendrierPossible && ev.id && !estUnique)
         ? `<button class="calendrier-ajout-btn" type="button">📅 ${ev.calendrier ? "Remplacer" : "Ajouter"} le calendrier</button>`
         : "";
       const favoriActif = estFavori(ev);
