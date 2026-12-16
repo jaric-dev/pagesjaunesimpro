@@ -377,6 +377,8 @@ document.addEventListener("DOMContentLoaded", () => {
     calendrierEnvoyer.hidden = false;
     calendrierEnvoyer.disabled = true;
     afficherMessageCalendrier("");
+    calendrierNumeroLecture++;
+    viderAnalyseCalendrier();
     calendrierModal.classList.add("open");
   }
 
@@ -450,7 +452,151 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  if (calendrierEnvoyer) {
+    // ------------------------------
+  // Calendrier — phase 3 (2026-12-15) : après l'envoi, l'application web
+  // lit les dates de l'image, les compare avec la fiche et propose des
+  // corrections. La personne coche celles qu'elle accepte, puis
+  // « Appliquer » les écrit directement sur la fiche.
+  // ------------------------------
+  const calendrierAnalyse = document.getElementById("calendrier-analyse");
+  let calendrierJeton = "";
+  let calendrierNumeroLecture = 0; // ignore une réponse arrivée après fermeture ou changement de fiche
+ 
+  function creerElementCalendrier(balise, classe, texte) {
+    const el = document.createElement(balise);
+    if (classe) el.className = classe;
+    if (texte) el.textContent = texte; // textContent : le texte lu sur l'image n'est jamais interprété comme du HTML
+    return el;
+  }
+ 
+  function creerBoutonCalendrier(texte, secondaire, action) {
+    const bouton = creerElementCalendrier("button", "calendrier-envoyer" + (secondaire ? " calendrier-envoyer--secondaire" : ""), texte);
+    bouton.type = "button";
+    bouton.addEventListener("click", action);
+    return bouton;
+  }
+ 
+  function viderAnalyseCalendrier() {
+    calendrierJeton = "";
+    if (!calendrierAnalyse) return;
+    calendrierAnalyse.replaceChildren();
+    calendrierAnalyse.hidden = true;
+  }
+ 
+  function lancerLectureCalendrier() {
+    if (!calendrierFiche || !calendrierAnalyse) return;
+    viderAnalyseCalendrier();
+    const numero = ++calendrierNumeroLecture;
+    afficherMessageCalendrier("✅ Calendrier enregistré! Lecture des dates en cours… (jusqu'à une minute)", "succes");
+    fetch(CALENDRIER_WEBAPP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "analyser", id: calendrierFiche.id })
+    })
+      .then(r => r.json())
+      .then(reponse => { if (numero === calendrierNumeroLecture) afficherAnalyseCalendrier(reponse); })
+      .catch(err => {
+        console.error("Erreur de lecture du calendrier:", err);
+        if (numero === calendrierNumeroLecture) {
+          afficherAnalyseCalendrier({ ok: false, reessayer: true, message: "La lecture des dates n'a pas pu se faire. Vérifie ta connexion." });
+        }
+      });
+  }
+ 
+  function afficherAnalyseCalendrier(reponse) {
+    viderAnalyseCalendrier();
+    calendrierAnalyse.hidden = false;
+    afficherMessageCalendrier("✅ Calendrier enregistré! Il apparaîtra sur la fiche d'ici quelques minutes.", "succes");
+ 
+    if (!reponse.ok) {
+      calendrierAnalyse.appendChild(creerElementCalendrier("p", "calendrier-message calendrier-message--erreur", reponse.message || "Les dates n'ont pas pu être lues."));
+      if (reponse.reessayer) calendrierAnalyse.appendChild(creerBoutonCalendrier("Réessayer la lecture", false, lancerLectureCalendrier));
+      // Le calendrier est déjà enregistré : on peut s'arrêter là, sans vérification.
+      calendrierAnalyse.appendChild(creerBoutonCalendrier("Terminer sans vérifier les dates", true, () => {
+        viderAnalyseCalendrier();
+        fermerCalendrierModal();
+      }));
+      return;
+    }
+ 
+    const r = reponse.resume || {};
+    if (r.nbJoue) {
+      calendrierAnalyse.appendChild(creerElementCalendrier("p", "calendrier-resume",
+        `Dates lues : ${r.nbJoue} représentation${r.nbJoue > 1 ? "s" : ""}, du ${r.premiere} au ${r.derniere}` +
+        (r.nbRelache ? `, et ${r.nbRelache} relâche${r.nbRelache > 1 ? "s" : ""}.` : ".")));
+    }
+    [[reponse.avertissements, "calendrier-avertissements"], [reponse.infos, "calendrier-infos"]].forEach(([liste, classe]) => {
+      if (!liste || !liste.length) return;
+      const ul = creerElementCalendrier("ul", classe);
+      liste.forEach(texte => ul.appendChild(creerElementCalendrier("li", "", texte)));
+      calendrierAnalyse.appendChild(ul);
+    });
+ 
+    const propositions = reponse.propositions || [];
+    if (!propositions.length) {
+      const aucunAvertissement = !(reponse.avertissements && reponse.avertissements.length);
+      calendrierAnalyse.appendChild(creerElementCalendrier("p", "calendrier-resume",
+        aucunAvertissement ? "👍 Les dates de la fiche concordent avec le calendrier : rien à corriger." : "Aucune correction proposée."));
+      return;
+    }
+ 
+    calendrierJeton = reponse.jeton;
+    calendrierAnalyse.appendChild(creerElementCalendrier("p", "calendrier-resume", "Corrections proposées (décoche celles qui ne conviennent pas) :"));
+    const liste = creerElementCalendrier("div", "calendrier-propositions");
+    propositions.forEach(p => {
+      const ligne = creerElementCalendrier("label", "calendrier-proposition");
+      const caseACocher = document.createElement("input");
+      caseACocher.type = "checkbox";
+      caseACocher.value = p.id;
+      caseACocher.checked = !!p.coche;
+      const texte = creerElementCalendrier("span", "");
+      texte.appendChild(creerElementCalendrier("strong", "", p.libelle));
+      if (p.detail) texte.appendChild(creerElementCalendrier("span", "calendrier-proposition-detail", p.detail));
+      ligne.append(caseACocher, texte);
+      liste.appendChild(ligne);
+    });
+    calendrierAnalyse.appendChild(liste);
+    calendrierAnalyse.appendChild(creerBoutonCalendrier("Appliquer les corrections", false, appliquerCorrectionsCalendrier));
+    calendrierAnalyse.appendChild(creerBoutonCalendrier("Ignorer", true, () => {
+      viderAnalyseCalendrier();
+      afficherMessageCalendrier("✅ Calendrier enregistré! Aucune correction appliquée à la fiche.", "succes");
+    }));
+  }
+ 
+  function appliquerCorrectionsCalendrier() {
+    if (!calendrierJeton || calendrierEnvoiEnCours) return;
+    const choix = Array.from(calendrierAnalyse.querySelectorAll(".calendrier-proposition input:checked")).map(c => c.value);
+    if (!choix.length) {
+      afficherMessageCalendrier("Coche au moins une correction, ou choisis « Ignorer ».", "erreur");
+      return;
+    }
+    calendrierEnvoiEnCours = true;
+    calendrierAnalyse.querySelectorAll("button, input").forEach(el => { el.disabled = true; });
+    afficherMessageCalendrier("Mise à jour de la fiche…");
+    fetch(CALENDRIER_WEBAPP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "appliquer", jeton: calendrierJeton, choix: choix })
+    })
+      .then(r => r.json())
+      .then(reponse => {
+        if (reponse.ok) {
+          viderAnalyseCalendrier();
+          afficherMessageCalendrier("✅ Fiche mise à jour! Les changements apparaîtront d'ici quelques minutes.", "succes");
+        } else {
+          afficherMessageCalendrier(reponse.message || "La mise à jour a échoué. Réessaie.", "erreur");
+          calendrierAnalyse.querySelectorAll("button, input").forEach(el => { el.disabled = false; });
+        }
+      })
+      .catch(err => {
+        console.error("Erreur d'application des corrections:", err);
+        afficherMessageCalendrier("La mise à jour a échoué. Vérifie ta connexion et réessaie.", "erreur");
+        calendrierAnalyse.querySelectorAll("button, input").forEach(el => { el.disabled = false; });
+      })
+      .finally(() => { calendrierEnvoiEnCours = false; });
+  }
+ 
+ if (calendrierEnvoyer) {
     calendrierEnvoyer.addEventListener("click", () => {
       if (!calendrierImage || !calendrierFiche) return;
       calendrierEnvoiEnCours = true;
@@ -467,9 +613,9 @@ document.addEventListener("DOMContentLoaded", () => {
         .then(r => r.json())
         .then(reponse => {
           if (reponse.ok) {
-            afficherMessageCalendrier("✅ Calendrier enregistré! Il apparaîtra sur la fiche d'ici quelques minutes.", "succes");
-            calendrierEnvoyer.hidden = true;
+                        calendrierEnvoyer.hidden = true;
             calendrierFichier.hidden = true;
+            lancerLectureCalendrier();
           } else {
             afficherMessageCalendrier(reponse.message || "L'envoi a échoué. Réessaie.", "erreur");
             calendrierEnvoyer.disabled = false;
