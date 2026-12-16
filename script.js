@@ -153,6 +153,9 @@ function normalizeEvent(ev, ongletJour) {
        auProfitDeLien: (ev.au_profit_de_lien || "").trim(),
     // Calendrier de saison (2026-12-15) : chemin de l'image dans le dépôt
     // (ex. calendriers/calendrier-limbo-4963ff26-20261215-114500.jpg).
+    // Soirées de relâche (texte "dd-mm-yyyy, dd-mm-yyyy") — préremplies dans
+    // le lien "Mettre à jour", sinon une Mise à jour les effaçait (Bug I).
+    soirsOff: (ev.soirs_off || "").trim(),
     calendrier: (ev.calendrier || "").trim()
   };
 }
@@ -926,6 +929,7 @@ const FAVORIS_KEY = "boussoleFavoris";
     adresse: "1328673551",
     ville: "1074437143",
     heure: "1777107234",
+    soirOff: "1025434590", // "Soirée(s) de Relâche ?" — préremplie depuis 2026-12-15 (Bug I)
     langue: "523643560",
     billet: "1782382116",
     prix: "987619274",
@@ -1088,6 +1092,7 @@ const FAVORIS_KEY = "boussoleFavoris";
       addParam("frequence", ev.frequence);
       addParam("dateDebut", toISODate(ev.date_debut));
       addParam("dateFin", toISODate(ev.date_fin));
+      addParam("soirOff", ev.soirsOff);
     }
 
     return `${UPDATE_FORM_BASE_URL}?usp=pp_url&${parts.join("&")}`;
