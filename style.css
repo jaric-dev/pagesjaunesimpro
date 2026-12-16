@@ -1173,3 +1173,18 @@ header {
 .calendrier-envoyer { display: block; width: 100%; margin-top: 0.5rem; background-color: transparent; color: #ffcc00; border: 1px solid #ffcc0066; font-family: inherit; font-weight: 600; font-size: 0.9rem; padding: 0.65rem 1rem; border-radius: 8px; cursor: pointer; transition: 0.2s; }
 .calendrier-envoyer:hover:not(:disabled) { background-color: #ffcc001a; border-color: #ffcc00; }
 .calendrier-envoyer:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Calendrier — phase 3 : lecture des dates et corrections proposées */
+.calendrier-analyse { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid #232327; }
+.calendrier-analyse[hidden] { display: none; }
+.doublon-modal-content .calendrier-resume { color: #d8d8dc; }
+.calendrier-avertissements, .calendrier-infos { margin: 0 0 0.7rem; padding-left: 1.2rem; font-size: 0.85rem; line-height: 1.4; }
+.calendrier-avertissements { color: #e0c568; }
+.calendrier-avertissements li::marker { content: "⚠️ "; }
+.calendrier-infos { color: #8a8a92; }
+.calendrier-propositions { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.3rem 0 0.8rem; }
+.calendrier-proposition { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.7rem; background-color: #0f0f12; border: 1px solid #2a2a2e; border-radius: 8px; cursor: pointer; font-size: 0.9rem; color: #f5f5f5; }
+.calendrier-proposition input { margin-top: 0.2rem; accent-color: #ffcc00; flex-shrink: 0; }
+.calendrier-proposition-detail { display: block; margin-top: 0.15rem; font-size: 0.8rem; color: #a8a8b0; }
+.calendrier-envoyer--secondaire { color: #a8a8b0; border-color: #3a3a40; }
+.calendrier-envoyer--secondaire:hover:not(:disabled) { color: #ffcc00; background-color: transparent; }
