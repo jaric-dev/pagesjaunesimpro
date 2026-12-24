@@ -1026,8 +1026,17 @@ const FAVORIS_KEY = "boussoleFavoris";
     if (estCampSelection) {
       addParam("plusieursJours", "Oui");
       addParam("campSelection", ev.datesMultiplesRaw.join("\n"));
-    } else if (ev.date_debut) {
-      addParam("dateHeure", `${toISODate(ev.date_debut)} ${ev.heure || ""}`.trim());
+    } else {
+      // Audition d'un seul jour (2026-12-24) : « Non » prérempli, sinon la
+      // question restait vide. Date et heure au format exact de Google
+      // Forms : « aaaa-mm-jj+HH:MM » (un + à la place de l'espace).
+      addParam("plusieursJours", "Non");
+      if (ev.date_debut) {
+        const heure = (ev.heure || "").trim()
+          .replace(/^(\d{1,2})\s*[h:]\s*(\d{2})?.*$/i, (m, h, mn) => `${h.padStart(2, "0")}:${mn || "00"}`);
+        const dateHeure = `${toISODate(ev.date_debut)} ${heure}`.trim();
+        parts.push(`entry.${E.dateHeure}=${encodeURIComponent(dateHeure).replace(/%20/g, "+").replace(/%3A/g, ":")}`);
+      }
     }
 
     addParam("lieu", ev.lieu);
