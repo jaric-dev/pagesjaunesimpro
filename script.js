@@ -356,6 +356,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const calendrierApercu = document.getElementById("calendrier-apercu");
   const calendrierMessage = document.getElementById("calendrier-message");
   const calendrierEnvoyer = document.getElementById("calendrier-envoyer");
+  const calendrierTitre = document.getElementById("calendrier-titre");
+  const calendrierConsigne = document.getElementById("calendrier-consigne");
+  let calendrierHoraire = false;    // true : horaire (festival, tournoi, audition), sans lecture des dates
   let calendrierFiche = null;       // fiche (ev) visée
   let calendrierImage = null;       // image prête à envoyer (data URL JPEG)
   let calendrierEnvoiEnCours = false;
@@ -367,11 +370,20 @@ document.addEventListener("DOMContentLoaded", () => {
     calendrierMessage.hidden = !texte;
   }
 
-  function ouvrirCalendrierModal(ev) {
+  function ouvrirCalendrierModal(ev, horaire) {
     if (!calendrierModal) return;
     calendrierFiche = ev;
     calendrierImage = null;
+    calendrierHoraire = !!horaire;
     calendrierNomFiche.textContent = ev.titre;
+    // Horaire (2026-12-24) : même fenêtre, autres mots.
+    if (calendrierTitre) calendrierTitre.textContent = calendrierHoraire ? "Horaire" : "Calendrier";
+    if (calendrierConsigne) {
+      calendrierConsigne.textContent = calendrierHoraire
+        ? "Choisis l'image de ton horaire (affiche, capture d'écran…). Elle sera accessible sur la fiche par un lien « 📋 Voir l'horaire »."
+        : "Choisis l'image de ton calendrier (affiche, capture d'écran…). Elle sera accessible sur la fiche par un lien « 📅 Voir le calendrier ».";
+    }
+    calendrierEnvoyer.textContent = calendrierHoraire ? "Envoyer l'horaire" : "Envoyer le calendrier";
     calendrierFichier.value = "";
     calendrierFichier.hidden = false;
     calendrierFichier.disabled = false;
@@ -618,7 +630,9 @@ document.addEventListener("DOMContentLoaded", () => {
           if (reponse.ok) {
                         calendrierEnvoyer.hidden = true;
             calendrierFichier.hidden = true;
-            lancerLectureCalendrier();
+            // Horaire : pas de lecture des dates, simple partage de l'image.
+            if (calendrierHoraire) afficherMessageCalendrier("✅ Horaire enregistré! Il apparaîtra sur la fiche d'ici quelques minutes.", "succes");
+            else lancerLectureCalendrier();
           } else {
             afficherMessageCalendrier(reponse.message || "L'envoi a échoué. Réessaie.", "erreur");
             calendrierEnvoyer.disabled = false;
@@ -842,7 +856,9 @@ document.addEventListener("DOMContentLoaded", () => {
       // normalizeEvent() pour le détail du mécanisme.
       derniereMaj: (ev.derniere_maj || "").trim(),
       aConfirmer: (ev.a_confirmer || "").trim().toLowerCase() === "oui",
-      aConfirmerDetails: (ev.a_confirmer_details || "").trim()
+      aConfirmerDetails: (ev.a_confirmer_details || "").trim(),
+      // Horaire (2026-12-24) : chemin de l'image dans le dépôt (colonne "calendrier").
+      calendrier: (ev.calendrier || "").trim()
     };
   }
 
@@ -1620,7 +1636,14 @@ const FAVORIS_KEY = "boussoleFavoris";
     const badgeAConfirmerHtml = f.aConfirmer
       ? `<div class="badges"><span class="badge badge-a-confirmer">Information à confirmer${f.aConfirmerDetails ? ` : ${f.aConfirmerDetails}` : ""}</span></div>`
       : "";
-
+    // Horaire (2026-12-24) — image de l'horaire, sans lecture des dates.
+    const horaireLienHtml = f.calendrier
+      ? `<div class="calendrier-lien-wrapper"><a class="calendrier-lien" href="${f.calendrier}" target="_blank" rel="noopener">📋 Voir l'horaire</a></div>`
+      : "";
+    const horaireBtnHtml = f.id
+      ? `<button class="calendrier-ajout-btn" type="button">📋 ${f.calendrier ? "Remplacer" : "Ajouter"} l'horaire</button>`
+      : "";
+    
     card.innerHTML = `
       ${logoHtml}
       <div class="event-card-body">
@@ -1634,15 +1657,28 @@ const FAVORIS_KEY = "boussoleFavoris";
         <ul class="meta-list">
           <li><span class="icon">📅</span> ${plageDates}</li>
         </ul>
+        ${horaireLienHtml}
              ${deadlineHtml}
                ${liensSociauxHtml}
         ${majLienHtml}
         ${storyBtnHtml}
+        ${horaireBtnHtml}
       </div>
     `;
     const storyBtnFestival = card.querySelector(".story-link-btn");
     if (storyBtnFestival) {
       storyBtnFestival.addEventListener("click", () => genererStory(f, true, storyBtnFestival));
+    }
+    const horaireBtn = card.querySelector(".calendrier-ajout-btn");
+    if (horaireBtn) {
+      horaireBtn.addEventListener("click", () => ouvrirCalendrierModal({ id: f.id, titre: f.nom }, true));
+    }
+    const horaireLien = card.querySelector(".calendrier-lien");
+    if (horaireLien) {
+      horaireLien.addEventListener("click", (e) => {
+        e.preventDefault();
+        ouvrirLightbox(horaireLien.href, `Horaire — ${f.nom}`);
+      });
     }
     return card;
   }
@@ -1735,16 +1771,17 @@ function displayEvents(events, festivalsSupplementaires = []) {
       const beneficeHtml = ev.auProfitDe
         ? `<div class="benefice-badge">💝 Au profit de <strong>${nomBeneficiaireHtml}</strong></div>`
         : "";
-      // Calendrier de saison (2026-12-15) — pas pour les auditions (plus tard,
-      // avec les festivals). Le bouton exige un id pour retrouver la fiche.
-      const calendrierPossible = !estAudition(ev);
-      const calendrierLienHtml = (calendrierPossible && ev.calendrier)
-        ? `<div class="calendrier-lien-wrapper"><a class="calendrier-lien" href="${ev.calendrier}" target="_blank" rel="noopener">📅 Voir le calendrier de la saison</a></div>`
+      // Calendrier de saison (2026-12-15) ; pour une audition, « horaire »
+      // (2026-12-24). Le bouton exige un id pour retrouver la fiche.
+      const estHoraire = estAudition(ev);
+      const calendrierLienHtml = ev.calendrier
+        ? `<div class="calendrier-lien-wrapper"><a class="calendrier-lien" href="${ev.calendrier}" target="_blank" rel="noopener">${estHoraire ? "📋 Voir l'horaire" : "📅 Voir le calendrier"}</a></div>`
         : "";
       // Pas pour un spectacle unique (une seule date) : pas de saison à montrer.
+      // Une audition (souvent « Unique ») peut quand même avoir un horaire.
       const estUnique = ev.frequence.toLowerCase() === "unique";
-      const calendrierBtnHtml = (calendrierPossible && ev.id && !estUnique)
-        ? `<button class="calendrier-ajout-btn" type="button">📅 ${ev.calendrier ? "Remplacer" : "Ajouter"} le calendrier</button>`
+      const calendrierBtnHtml = (ev.id && (estHoraire || !estUnique))
+        ? `<button class="calendrier-ajout-btn" type="button">${estHoraire ? "📋" : "📅"} ${ev.calendrier ? "Remplacer" : "Ajouter"} ${estHoraire ? "l'horaire" : "le calendrier"}</button>`
         : "";
       const favoriActif = estFavori(ev);
       const favoriBtnHtml = `<button class="favori-btn${favoriActif ? " favori-btn--actif" : ""}" type="button" aria-label="${favoriActif ? "Retirer des favoris" : "Ajouter aux favoris"}">${favoriActif ? "♥" : "♡"}</button>`;
@@ -1790,13 +1827,13 @@ function displayEvents(events, festivalsSupplementaires = []) {
       }
       const calendrierBtn = card.querySelector(".calendrier-ajout-btn");
       if (calendrierBtn) {
-        calendrierBtn.addEventListener("click", () => ouvrirCalendrierModal(ev));
+        calendrierBtn.addEventListener("click", () => ouvrirCalendrierModal(ev, estHoraire));
       }
       const calendrierLien = card.querySelector(".calendrier-lien");
       if (calendrierLien) {
         calendrierLien.addEventListener("click", (e) => {
           e.preventDefault();
-          ouvrirLightbox(calendrierLien.href, `Calendrier — ${ev.titre}`);
+          ouvrirLightbox(calendrierLien.href, `${estHoraire ? "Horaire" : "Calendrier"} — ${ev.titre}`);
         });
       }
       container.appendChild(card);
