@@ -126,6 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <h3>${ev.titre}</h3>
           ${ev.festival ? `<div class="festival-badge">🎪 Fait partie de la programmation du <strong>${ev.festival}</strong></div>` : ""}
           ${beneficeHtml}
+          ${publicMentionHtml(ev)}
           ${descriptionHtml}
           <ul class="meta-list">
             <li><span class="icon">📅</span> ${JOURS_LABELS[ev.jour] ? JOURS_LABELS[ev.jour] + " · " : ""}${ev.date || "À venir"}</li>
