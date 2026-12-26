@@ -87,12 +87,14 @@ const PUBLIC_REPONSES = {
   "Enfants": "Pour enfants (spectacle conçu pour un jeune public)"
 };
 
-// Mention sur la fiche, seulement pour les deux extrêmes. "Général" et vide
-// n'affichent rien. Partagée entre script.js et partage.js.
+// Mentions sur la fiche, seulement pour les deux extrêmes : "Général" et vide
+// n'affichent rien. Partagées entre script.js et partage.js.
+// "Enfants" : sous le titre. "18+" : sous le lieu, dans le style des autres infos.
 function publicMentionHtml(ev) {
-  if (ev.public === "18+") return `<div class="public-badge public-badge--adultes">🔞 Bar ou lieu 18 ans et plus</div>`;
-  if (ev.public === "Enfants") return `<div class="public-badge public-badge--enfants">🎈 Pour enfants</div>`;
-  return "";
+  return ev.public === "Enfants" ? `<div class="public-badge public-badge--enfants">🎈 Pour enfants</div>` : "";
+}
+function publicLieuHtml(ev) {
+  return ev.public === "18+" ? `<li><span class="icon">🔞</span> Bar ou lieu 18 ans et plus</li>` : "";
 }
 
 function normalizeEvent(ev, ongletJour) {
@@ -1830,6 +1832,7 @@ function displayEvents(events, festivalsSupplementaires = []) {
             <li><span class="icon">📅</span> ${JOURS_LABELS[ev.jour] ? JOURS_LABELS[ev.jour] + " · " : ""}${ev.date || "À venir"}</li>
             ${ev.heure ? `<li><span class="icon">🕒</span> ${ev.heure}</li>` : ""}
             <li><span class="icon">📍</span> ${lieuHtml}</li>
+            ${publicLieuHtml(ev)}
         </ul>
           ${calendrierLienHtml}
           ${deadlineHtml}
