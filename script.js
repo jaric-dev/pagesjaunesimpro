@@ -79,6 +79,22 @@ function parseDate(str) {
   return isNaN(d.getTime()) ? null : d;
 }
 
+// Public Cible (2026-12-26) : valeur de la colonne "public" → texte EXACT du
+// choix dans le formulaire "Mise à jour" (pour le lien prérempli).
+const PUBLIC_REPONSES = {
+  "Général": "Public général, à la discrétion des parents",
+  "18+": "18 ans et plus (Lieu de diffusion: bar ou endroit interdit aux mineurs)",
+  "Enfants": "Pour enfants (spectacle conçu pour un jeune public)"
+};
+
+// Mention sur la fiche, seulement pour les deux extrêmes. "Général" et vide
+// n'affichent rien. Partagée entre script.js et partage.js.
+function publicMentionHtml(ev) {
+  if (ev.public === "18+") return `<div class="public-badge public-badge--adultes">🔞 Bar ou lieu 18 ans et plus</div>`;
+  if (ev.public === "Enfants") return `<div class="public-badge public-badge--enfants">🎈 Pour enfants</div>`;
+  return "";
+}
+
 function normalizeEvent(ev, ongletJour) {
   const hors_saison = (ev.prochain_spectacle || "").trim().toLowerCase() === "hors saison";
   const dateStr = hors_saison ? "" : (ev.prochain_spectacle || "").trim();
@@ -151,6 +167,7 @@ function normalizeEvent(ev, ongletJour) {
     // "💝 Au profit de <organisme>" (même mécanique que "festival").
     auProfitDe: (ev.au_profit_de || "").trim(),
        auProfitDeLien: (ev.au_profit_de_lien || "").trim(),
+    public: (ev.public || "").trim(),
     // Calendrier de saison (2026-12-15) : chemin de l'image dans le dépôt
     // (ex. calendriers/calendrier-limbo-4963ff26-20261215-114500.jpg).
     // Soirées de relâche (texte "dd-mm-yyyy, dd-mm-yyyy") — préremplies dans
@@ -956,7 +973,8 @@ const FAVORIS_KEY = "boussoleFavoris";
     logo: "1504614778",
     contact: "1926843148",
     auProfitDe: "1938634277",
-    auProfitDeLien: "1595356125"
+    auProfitDeLien: "1595356125",
+    publicCible: "1944362965"
   };
 
   // Section "Festivals et Tournois" du formulaire de mise à jour
@@ -1052,7 +1070,6 @@ const FAVORIS_KEY = "boussoleFavoris";
     addParam("site", ev.site);
     addParam("linktree", ev.linktree);
     addParam("logo", ev.logo);
-    addParam("contact", ev.contact);
 
     return `${UPDATE_FORM_BASE_URL}?usp=pp_url&${parts.join("&")}`;
   }
@@ -1099,9 +1116,9 @@ const FAVORIS_KEY = "boussoleFavoris";
     addParam("site", ev.site);
     addParam("linktree", ev.linktree);
     addParam("logo", ev.logo);
-    addParam("contact", ev.contact);
     addParam("auProfitDe", ev.auProfitDe);
     addParam("auProfitDeLien", ev.auProfitDeLien);
+    addParam("publicCible", PUBLIC_REPONSES[ev.public]);
 
     const estIrregulier = ev.frequence.toLowerCase() === "ponctuel" || (ev.source === "ponctuel" && !ev.frequence);
 
@@ -1142,7 +1159,6 @@ const FAVORIS_KEY = "boussoleFavoris";
     addParam("site", f.site);
     addParam("linktree", f.linktree);
     addParam("logo", f.logo);
-    addParam("contact", f.contact);
 
     return `${UPDATE_FORM_BASE_URL}?usp=pp_url&${parts.join("&")}`;
   }
@@ -1808,6 +1824,7 @@ function displayEvents(events, festivalsSupplementaires = []) {
           <h3>${ev.titre}</h3>
           ${ev.festival ? `<div class="festival-badge">🎪 Fait partie de la programmation du <strong>${ev.festival}</strong></div>` : ""}
           ${beneficeHtml}
+          ${publicMentionHtml(ev)}
           ${descriptionHtml}
           <ul class="meta-list">
             <li><span class="icon">📅</span> ${JOURS_LABELS[ev.jour] ? JOURS_LABELS[ev.jour] + " · " : ""}${ev.date || "À venir"}</li>
