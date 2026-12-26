@@ -563,6 +563,19 @@ header {
 .benefice-badge a:hover {
   text-decoration-color: #ffb3c6;
 }
+.public-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin: -0.4rem 0 0.8rem;
+}
+
+.public-badge--adultes {
+  color: #ff8a80;
+}
+
+.public-badge--enfants {
+  color: #7fd8be;
+}
 
 /* ------------------------------
    CONTENU PRINCIPAL
