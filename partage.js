@@ -132,6 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <li><span class="icon">📅</span> ${JOURS_LABELS[ev.jour] ? JOURS_LABELS[ev.jour] + " · " : ""}${ev.date || "À venir"}</li>
             ${ev.heure ? `<li><span class="icon">🕒</span> ${ev.heure}</li>` : ""}
             <li><span class="icon">📍</span> ${lieuHtml}</li>
+            ${publicLieuHtml(ev)}
           </ul>
           ${liensSociauxHtml}
         </div>
