@@ -87,14 +87,10 @@ const PUBLIC_REPONSES = {
   "Enfants": "Pour enfants (spectacle conçu pour un jeune public)"
 };
 
-// Mentions sur la fiche, seulement pour les deux extrêmes : "Général" et vide
-// n'affichent rien. Partagées entre script.js et partage.js.
-// "Enfants" : sous le titre. "18+" : sous le lieu, dans le style des autres infos.
+// Mention sous le titre, seulement pour "Enfants" ("18+" sert au filtre
+// Caractéristiques, sans affichage). Partagée entre script.js et partage.js.
 function publicMentionHtml(ev) {
   return ev.public === "Enfants" ? `<div class="public-badge public-badge--enfants">🎈 Pour enfants</div>` : "";
-}
-function publicLieuHtml(ev) {
-  return ev.public === "18+" ? `<li><span class="icon">🔞</span> Bar ou lieu 18 ans et plus</li>` : "";
 }
 
 function normalizeEvent(ev, ongletJour) {
@@ -1419,7 +1415,10 @@ const FAVORIS_KEY = "boussoleFavoris";
     if (langueFilter) resultat = resultat.filter(ev => ev.langue === langueFilter);
    if (hsFilter === "hide") resultat = resultat.filter(ev => !ev.hors_saison);
     if (hsFilter === "only") resultat = resultat.filter(ev => ev.hors_saison);
-    if (beneficeFilter === "only") resultat = resultat.filter(ev => ev.auProfitDe);
+    // Filtre "Caractéristiques" (2026-12-26) : l'id reste "filter-benefice".
+    if (beneficeFilter === "enfants") resultat = resultat.filter(ev => ev.public === "Enfants");
+    if (beneficeFilter === "benefice") resultat = resultat.filter(ev => ev.auProfitDe);
+    if (beneficeFilter === "masquer18") resultat = resultat.filter(ev => ev.public !== "18+");
     if (terme) {
       resultat = resultat.filter(ev =>
         ev.titre.toLowerCase().includes(terme) ||
@@ -1544,9 +1543,9 @@ const FAVORIS_KEY = "boussoleFavoris";
     }
 
     const terme = getTermeRecherche();
-    // Un festival ne peut pas être une soirée-bénéfice : pas de résultats
-    // "bonus" festivals quand ce filtre est actif.
-    const beneficeActif = (document.getElementById("filter-benefice")?.value || "") === "only";
+    // Les festivals n'ont ni soirée-bénéfice ni public cible : pas de résultats
+    // "bonus" festivals quand un de ces deux filtres est actif.
+    const beneficeActif = ["enfants", "benefice"].includes(document.getElementById("filter-benefice")?.value || "");
     const festivalsCorrespondants = (terme && !beneficeActif)
       ? (window.festivalsData || []).filter(f =>
           f.nom.toLowerCase().includes(terme) ||
@@ -1832,7 +1831,7 @@ function displayEvents(events, festivalsSupplementaires = []) {
             <li><span class="icon">📅</span> ${JOURS_LABELS[ev.jour] ? JOURS_LABELS[ev.jour] + " · " : ""}${ev.date || "À venir"}</li>
             ${ev.heure ? `<li><span class="icon">🕒</span> ${ev.heure}</li>` : ""}
             <li><span class="icon">📍</span> ${lieuHtml}</li>
-            ${publicLieuHtml(ev)}
+           
         </ul>
           ${calendrierLienHtml}
           ${deadlineHtml}
