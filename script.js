@@ -1387,6 +1387,18 @@ const FAVORIS_KEY = "boussoleFavoris";
   }
 
   function wireFilterEvents() {
+    // "Pour enfants" et "Soirées-bénéfice" : peu de fiches, donc on montre
+    // tous les jours d'un coup, comme pour la recherche (2026-12-28).
+    const filtreCaracteristique = document.getElementById("filter-benefice");
+    if (filtreCaracteristique) {
+      filtreCaracteristique.addEventListener("change", () => {
+        if (!["enfants", "benefice"].includes(filtreCaracteristique.value)) return;
+        currentDay = "tous";
+        document.querySelectorAll(".day-btn").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.day === "tous");
+        });
+      });
+    }
     ["filter-type", "filter-ville", "filter-langue", "filter-hs", "filter-benefice"].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.addEventListener("change", rafraichirAffichage);
@@ -1563,6 +1575,10 @@ const FAVORIS_KEY = "boussoleFavoris";
       btn.classList.toggle("active", btn.dataset.day === day);
     });
     if (filterRecherche) filterRecherche.value = "";
+    // Comme la recherche : choisir un jour annule "Pour enfants" et
+    // "Soirées-bénéfice" ("Masquer Bar ou lieu 18 ans et plus" reste actif).
+    const filtreCaracteristique = document.getElementById("filter-benefice");
+    if (filtreCaracteristique && ["enfants", "benefice"].includes(filtreCaracteristique.value)) filtreCaracteristique.value = "";
     rafraichirAffichage();
   };
 
