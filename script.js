@@ -395,8 +395,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (calendrierTitre) calendrierTitre.textContent = calendrierHoraire ? "Horaire" : "Calendrier";
     if (calendrierConsigne) {
       calendrierConsigne.textContent = calendrierHoraire
-        ? "Choisis l'image de ton horaire (affiche, capture d'écran…). Elle sera accessible sur la fiche par un lien « 📋 Voir l'horaire »."
-        : "Choisis l'image de ton calendrier (affiche, capture d'écran…). Elle sera accessible sur la fiche par un lien « 📅 Voir le calendrier ».";
+        ? "Choisis l'image de ton horaire. Elle sera accessible sur la fiche par un lien « 📋 Voir l'horaire »."
+        : "Choisis l'image de ton calendrier. Elle sera accessible sur la fiche par un lien « 📅 Voir le calendrier ».";
     }
     calendrierEnvoyer.textContent = calendrierHoraire ? "Envoyer l'horaire" : "Envoyer le calendrier";
     calendrierFichier.value = "";
